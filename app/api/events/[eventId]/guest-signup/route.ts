@@ -104,7 +104,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ eve
 
     let emailSent = false;
     try {
-        await sendEmail({
+        emailSent = await sendEmail({
             to: email,
             subject: emailSubject,
             html: `<div style="font-family: Arial, sans-serif; line-height: 1.6;">${escapeHtml(emailTextWithDetails).replaceAll(
@@ -112,7 +112,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ eve
                 "<br />"
             )}</div>`
         });
-        emailSent = true;
     } catch (error) {
         console.error("Guest signup confirmation email failed", error);
     }
