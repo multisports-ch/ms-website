@@ -7,6 +7,7 @@ import SignOutButton from "@/components/shared/SignOutButton";
 import ChangePasswordForm from "@/components/shared/ChangePasswordForm";
 import MemberEventSignup from "@/components/member/MemberEventSignup";
 import { getCurrentSeason, getSeasonEventsAll } from "@/lib/queries";
+import { isTodayOrLater } from "@/lib/dates";
 
 export default async function MemberDashboardPage() {
     const session = await auth();
@@ -57,7 +58,7 @@ export default async function MemberDashboardPage() {
                         {seasonEvents.length > 0 ? (
                             <div className="flex flex-col gap-4">
                                 {seasonEvents.map((event) => {
-                                    const isUpcoming = !event.date || new Date(event.date) >= new Date();
+                                    const isUpcoming = isTodayOrLater(event.date);
                                     return (
                                         <MemberEventSignup
                                             key={event.id}

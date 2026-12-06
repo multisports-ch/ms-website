@@ -28,6 +28,7 @@ export default function ContentBlockEditor({ block }: Props) {
     const [fileFileId, setFileFileId] = useState(block.fileFileId ?? "");
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
+    const [error, setError] = useState("");
 
     const isImageBlock = block.id.includes("image");
     const isFileBlock = block.id.includes("doc") || block.id.includes("file");
@@ -35,22 +36,29 @@ export default function ContentBlockEditor({ block }: Props) {
 
     async function handleSave() {
         setSaving(true);
+        setError("");
 
-        await fetch("/api/admin/content", {
+        // Only send the fields this block edits; an emptied field is cleared (null),
+        // so the public page falls back to its default text.
+        const fields = isLinkBlock
+            ? { fileUrl: fileUrl.trim() || null }
+            : isFileBlock
+              ? { fileUrl: fileUrl || null, fileFileId: fileFileId || null }
+              : isImageBlock
+                ? { imageUrl: imageUrl || null, imageFileId: imageFileId || null, imageAlt: imageAlt.trim() || null }
+                : { text: text.trim() ? text : null };
+
+        const res = await fetch("/api/admin/content", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                id: block.id,
-                text: text || undefined,
-                imageUrl: imageUrl || undefined,
-                imageFileId: imageFileId || undefined,
-                imageAlt: imageAlt || undefined,
-                fileUrl: fileUrl || undefined,
-                fileFileId: fileFileId || undefined
-            })
+            body: JSON.stringify({ id: block.id, ...fields })
         });
 
         setSaving(false);
+        if (!res.ok) {
+            setError("L'enregistrement a échoué. Veuillez réessayer.");
+            return;
+        }
         setSaved(true);
         setTimeout(() => setSaved(false), 2000);
     }
@@ -108,6 +116,8 @@ export default function ContentBlockEditor({ block }: Props) {
                     placeholder="Entrez le contenu..."
                 />
             )}
+
+            {error && <p className="text-sm text-red-600">{error}</p>}
 
             <button
                 onClick={handleSave}

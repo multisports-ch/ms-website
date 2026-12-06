@@ -6,7 +6,22 @@ import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { recomputeSeasonLeaderboard } from "@/lib/leaderboard";
 
+interface IncomingResult {
+    userId?: string | null;
+    guestId?: string | null;
+    guestName?: string;
+    guestEmail?: string;
+    result?: string | null;
+    rank: number;
+    points?: number;
+}
+
 export async function GET(req: NextRequest) {
+    const session = await auth();
+    if (!session || session.user.role !== "admin") {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const eventId = req.nextUrl.searchParams.get("eventId");
     if (!eventId) return NextResponse.json([]);
 
@@ -30,35 +45,40 @@ export async function POST(req: NextRequest) {
 
     const { eventId, results } = await req.json();
 
-    // Delete existing results for clean overwrite
-    await db.delete(eventResults).where(eq(eventResults.eventId, eventId));
+    if (typeof eventId !== "string" || !Array.isArray(results)) {
+        return NextResponse.json({ error: "Données invalides." }, { status: 400 });
+    }
 
-    if (results.length > 0) {
-        const processed = await Promise.all(
-            results.map(async (r: any) => {
-                let guestId = r.guestId ?? null;
+    // Create any new guests first, then replace the results in one transaction
+    const processed = await Promise.all(
+        (results as IncomingResult[]).map(async (r) => {
+            let guestId = r.guestId ?? null;
 
-                // Create guest record if new guest
-                if (!r.userId && r.guestName && !guestId) {
-                    const newGuest = await db
-                        .insert(guests)
-                        .values({ name: r.guestName, email: r.guestEmail ?? null })
-                        .returning();
-                    guestId = newGuest[0].id;
-                }
+            // Create guest record if new guest
+            if (!r.userId && r.guestName && !guestId) {
+                const newGuest = await db
+                    .insert(guests)
+                    .values({ name: r.guestName, email: r.guestEmail ?? null })
+                    .returning();
+                guestId = newGuest[0].id;
+            }
 
-                return {
-                    eventId,
-                    userId: r.userId || null,
-                    guestId,
-                    result: r.result ?? null,
-                    rank: r.rank,
-                    points: r.points ?? 0
-                };
-            })
-        );
+            return {
+                eventId,
+                userId: r.userId || null,
+                guestId,
+                result: r.result ?? null,
+                rank: r.rank,
+                points: r.points ?? 0
+            };
+        })
+    );
 
-        await db.insert(eventResults).values(processed);
+    const clearResults = db.delete(eventResults).where(eq(eventResults.eventId, eventId));
+    if (processed.length > 0) {
+        await db.batch([clearResults, db.insert(eventResults).values(processed)]);
+    } else {
+        await clearResults;
     }
 
     // Recompute season leaderboard

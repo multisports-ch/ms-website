@@ -59,13 +59,17 @@ export default function NewsEventForm({ initial, onSave, onCancel }: Props) {
                 }))
         };
 
-        await fetch("/api/admin/news", {
+        const res = await fetch("/api/admin/news", {
             method,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body_)
         });
 
         setSaving(false);
+        if (!res.ok) {
+            alert("L'enregistrement a échoué. Veuillez réessayer.");
+            return;
+        }
         onSave();
     }
 

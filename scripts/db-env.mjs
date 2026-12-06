@@ -14,6 +14,9 @@ const environments = {
 };
 
 const commands = {
+    // Apply pending migrations from ./drizzle (the way to change staging/production schemas)
+    migrate: ["drizzle-kit", "migrate"],
+    // Quick schema sync without migration files: development only
     push: ["drizzle-kit", "push"],
     seed: ["tsx", "db/seed.ts"],
     "seed-admin": ["tsx", "db/seed-admin.ts"],
@@ -55,6 +58,12 @@ async function main() {
         throw new Error(`Unknown environment: ${environmentName}`);
     }
 
+    if (operation === "push" && environment.appEnvironment !== "development") {
+        throw new Error(
+            "db:push is only allowed in development. Use `npm run db:generate` then `npm run db:migrate -- <env>`."
+        );
+    }
+
     if (environment.appEnvironment === "production" && !flags.includes("--confirm-production")) {
         throw new Error("Production database commands require --confirm-production.");
     }
@@ -85,7 +94,7 @@ async function main() {
             throw new Error(`${envFile} must set APP_ENV for ${environment.appEnvironment}.`);
         }
 
-        const requiredDatabaseUrl = operation === "push" ? "DATABASE_URL_UNPOOLED" : "DATABASE_URL";
+        const requiredDatabaseUrl = operation === "push" || operation === "migrate" ? "DATABASE_URL_UNPOOLED" : "DATABASE_URL";
         if (!process.env[requiredDatabaseUrl]) {
             throw new Error(`${requiredDatabaseUrl} is missing from ${envFile}.`);
         }

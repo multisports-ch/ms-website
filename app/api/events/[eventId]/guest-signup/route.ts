@@ -4,6 +4,8 @@ import { getContentBlock } from "@/lib/queries";
 import { sendEmail } from "@/lib/mailer";
 import { eq, and, sql } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { getClientIp, isRateLimited, tooManyRequestsMessage } from "@/lib/rate-limit";
+import { isTodayOrLater, formatCalendarDate } from "@/lib/dates";
 
 function escapeHtml(value: string): string {
     return value
@@ -16,12 +18,27 @@ function escapeHtml(value: string): string {
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ eventId: string }> }) {
     const { eventId } = await params;
-    const { name, email: rawEmail, phone: rawPhone } = await req.json();
+    const { name: rawName, email: rawEmail, phone: rawPhone, website } = await req.json();
+
+    // Honeypot: bots fill the hidden "website" field. Pretend it worked.
+    if (website) {
+        return NextResponse.json({ success: true, emailSent: false });
+    }
+
+    const name = typeof rawName === "string" ? rawName.trim() : "";
     const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
     const phone = typeof rawPhone === "string" ? rawPhone.trim() : "";
 
-    if (typeof name !== "string" || !name.trim() || !email || !phone) {
+    if (!name || !email || !phone) {
         return NextResponse.json({ error: "Nom, email et téléphone requis." }, { status: 400 });
+    }
+
+    if (name.length > 200 || email.length > 320 || phone.length > 40) {
+        return NextResponse.json({ error: "Données invalides." }, { status: 400 });
+    }
+
+    if (isRateLimited(`guest-signup:ip:${getClientIp(req)}`, 10, 15 * 60 * 1000)) {
+        return NextResponse.json({ error: tooManyRequestsMessage }, { status: 429 });
     }
 
     // Check event exists
@@ -35,8 +52,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ eve
         return NextResponse.json({ error: "Les inscriptions sont fermées." }, { status: 403 });
     }
 
+    if (!isTodayOrLater(event[0].date)) {
+        return NextResponse.json({ error: "Cet événement est terminé." }, { status: 403 });
+    }
+
     // Find or create guest
-    let guest = await db
+    const guest = await db
         .select()
         .from(guests)
         .where(eq(sql`lower(${guests.email})`, email))
@@ -44,10 +65,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ eve
 
     let guestId: string;
     if (guest[0]) {
+        // Reuse the existing guest without overwriting their details: this endpoint is
+        // public, so anyone who knows an email could otherwise change that guest's name/phone.
         guestId = guest[0].id;
-        await db.update(guests).set({ name: name.trim(), phone }).where(eq(guests.id, guestId));
+        if (!guest[0].phone) {
+            await db.update(guests).set({ phone }).where(eq(guests.id, guestId));
+        }
     } else {
-        const newGuest = await db.insert(guests).values({ name: name.trim(), email, phone }).returning();
+        const newGuest = await db.insert(guests).values({ name, email, phone }).returning();
         guestId = newGuest[0].id;
     }
 
@@ -62,7 +87,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ eve
         return NextResponse.json({ error: "Vous êtes déjà inscrit(e)." }, { status: 409 });
     }
 
-    await db.insert(eventSignups).values({ eventId, guestId });
+    const inserted = await db
+        .insert(eventSignups)
+        .values({ eventId, guestId })
+        .onConflictDoNothing()
+        .returning({ id: eventSignups.id });
+
+    if (inserted.length === 0) {
+        return NextResponse.json({ error: "Vous êtes déjà inscrit(e)." }, { status: 409 });
+    }
 
     const [template, subjectTemplate] = await Promise.all([
         getContentBlock("template_email_guest"),
@@ -70,9 +103,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ eve
     ]);
     const eventType = event[0].type === "sport" ? "Sport" : "Défi";
     const eventDateTime = event[0].date
-        ? `${String(new Date(event[0].date).getDate()).padStart(2, "0")}.${String(
-              new Date(event[0].date).getMonth() + 1
-          ).padStart(2, "0")}.${new Date(event[0].date).getFullYear()} - ${event[0].time ?? "Non précisée"}`
+        ? `${formatCalendarDate(event[0].date, { day: "2-digit", month: "2-digit", year: "numeric" })} - ${
+              event[0].time ?? "Non précisée"
+          }`
         : "Non précisée";
     const eventLocation = event[0].location ?? "Non précisé";
     const eventPrice = event[0].guestPrice != null ? `CHF ${(event[0].guestPrice / 100).toFixed(2)}` : "Non précisé";

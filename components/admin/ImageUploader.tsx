@@ -10,16 +10,18 @@ interface Props {
     folder?: string;
 }
 
-export default function ImageUploader({ currentUrl, currentFileId, onUpload, folder }: Props) {
+export default function ImageUploader({ currentUrl, onUpload, folder }: Props) {
     const inputRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
     const [preview, setPreview] = useState<string | null>(currentUrl ?? null);
+    const [error, setError] = useState("");
 
     async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
         if (!file) return;
 
         setUploading(true);
+        setError("");
 
         const reader = new FileReader();
         reader.onload = async () => {
@@ -31,10 +33,18 @@ export default function ImageUploader({ currentUrl, currentFileId, onUpload, fol
                 body: JSON.stringify({ base64, fileName: file.name, folder })
             });
 
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
+            setUploading(false);
+            if (!res.ok || !data.url) {
+                setError("Le téléversement a échoué. L'image est peut-être trop volumineuse.");
+                return;
+            }
             setPreview(data.url);
             onUpload(data.url, data.fileId);
+        };
+        reader.onerror = () => {
             setUploading(false);
+            setError("Impossible de lire cette image.");
         };
         reader.readAsDataURL(file);
     }
@@ -52,8 +62,9 @@ export default function ImageUploader({ currentUrl, currentFileId, onUpload, fol
                 disabled={uploading}
                 className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-sm rounded-lg disabled:opacity-50 transition-colors"
             >
-                {uploading ? "Uploading..." : preview ? "Replace image" : "Upload image"}
+                {uploading ? "Téléversement..." : preview ? "Remplacer l'image" : "Téléverser une image"}
             </button>
+            {error && <p className="text-xs text-red-600">{error}</p>}
             <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
         </div>
     );

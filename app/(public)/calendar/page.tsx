@@ -2,6 +2,7 @@ import { getCurrentSeason } from "@/lib/queries";
 import { getOpenUpcomingEvents, getSeasonEventsAll, getVisibleNews } from "@/lib/queries";
 import UpcomingEvents from "@/components/public/calendar/UpcomingEvents";
 import NewsCard from "@/components/public/NewsCard";
+import { formatCalendarDate, isTodayOrLater } from "@/lib/dates";
 
 export default async function CalendarPage() {
     const currentSeason = await getCurrentSeason();
@@ -63,7 +64,7 @@ export default async function CalendarPage() {
                             </thead>
                             <tbody className="divide-y divide-border">
                                 {allEvents.map((event) => {
-                                    const isPast = event.date && new Date(event.date) < new Date();
+                                    const isPast = !isTodayOrLater(event.date);
                                     return (
                                         <tr
                                             key={event.id}
@@ -71,7 +72,7 @@ export default async function CalendarPage() {
                                         >
                                             <td className="px-5 py-3 text-foreground font-medium whitespace-nowrap">
                                                 {event.date
-                                                    ? new Date(event.date).toLocaleDateString("fr-CH", {
+                                                    ? formatCalendarDate(event.date, {
                                                           day: "numeric",
                                                           month: "short"
                                                       })

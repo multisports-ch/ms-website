@@ -19,13 +19,28 @@ export default async function Home() {
             <section className="relative md:min-h-[85vh] flex flex-col md:flex-row overflow-hidden">
                 {/* Image — full bleed left, no gradient */}
                 <div className="relative w-full md:w-3/5 min-h-[50vw] md:min-h-0">
-                    <Image
-                        src={heroImage?.imageUrl ?? "/images/multisports.jpg"}
-                        alt={heroImage?.imageAlt ?? "Multisports"}
-                        fill
-                        priority
-                        className="object-cover"
-                    />
+                    {heroImage?.imageUrl ? (
+                        <Image
+                            src={heroImage.imageUrl}
+                            alt={heroImage.imageAlt ?? "Multisports"}
+                            fill
+                            priority
+                            className="object-cover"
+                        />
+                    ) : (
+                        <div
+                            className="absolute inset-0 flex items-center justify-center"
+                            style={{ backgroundColor: "var(--primary)" }}
+                        >
+                            <Image
+                                src="/images/logo_lettrine_bleu.svg"
+                                alt="Multisports"
+                                width={160}
+                                height={160}
+                                className="h-32 w-auto brightness-0 invert opacity-90"
+                            />
+                        </div>
+                    )}
                 </div>
 
                 {/* Text panel */}
@@ -139,7 +154,7 @@ export default async function Home() {
                         {members.map((member) => (
                             <ComiteCard
                                 key={member.id}
-                                src={member.photoUrl ?? "/images/placeholder.jpg"}
+                                src={member.photoUrl}
                                 alt={member.name}
                                 name={member.name}
                                 role={member.role}

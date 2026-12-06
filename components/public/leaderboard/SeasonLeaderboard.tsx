@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { formatCalendarDate } from "@/lib/dates";
 
 interface LeaderboardEntry {
     rank: number;
     totalPoints: number;
     userId: string;
     userName: string | null;
-    userEmail: string | null;
 }
 
 interface Event {
@@ -140,7 +140,7 @@ export default function SeasonLeaderboard({
                                                                 : "text-white/50"
                                                         }`}
                                                     >
-                                                        {new Date(event.date).toLocaleDateString("fr-CH", {
+                                                        {formatCalendarDate(event.date, {
                                                             day: "numeric",
                                                             month: "short"
                                                         })}
@@ -152,7 +152,7 @@ export default function SeasonLeaderboard({
                                 </tr>
                             </thead>
                             <tbody>
-                                {leaderboard.map((entry, index) => (
+                                {leaderboard.map((entry) => (
                                     <tr
                                         key={entry.userId}
                                         className={`border-b border-border transition-colors hover:bg-muted/50 ${
@@ -168,7 +168,7 @@ export default function SeasonLeaderboard({
                                                     entry.rank <= 3 ? "text-foreground" : "text-foreground/80"
                                                 }`}
                                             >
-                                                {entry.userName ?? entry.userEmail}
+                                                {entry.userName ?? "Membre"}
                                             </span>
                                         </td>
                                         <td className="px-5 py-3 text-center">
@@ -227,7 +227,7 @@ export default function SeasonLeaderboard({
                         </span>
                         {selectedEvent?.date && (
                             <span className="text-sm text-muted-foreground ml-1">
-                                {new Date(selectedEvent.date).toLocaleDateString("fr-CH", {
+                                {formatCalendarDate(selectedEvent.date, {
                                     day: "numeric",
                                     month: "long",
                                     year: "numeric"

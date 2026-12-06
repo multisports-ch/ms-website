@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatCalendarDate } from "@/lib/dates";
 
 interface Event {
     id: string;
@@ -88,13 +89,17 @@ export default function EventManager({ seasonId, selectedEventId, onSelectEvent 
             signupOpen: form.signupOpen
         };
 
-        await fetch("/api/admin/leaderboard/events", {
+        const res = await fetch("/api/admin/leaderboard/events", {
             method: editing ? "PATCH" : "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body)
         });
 
         setSaving(false);
+        if (!res.ok) {
+            alert("L'enregistrement a échoué. Veuillez réessayer.");
+            return;
+        }
         setAdding(false);
         setEditing(null);
         setForm(emptyForm);
@@ -279,7 +284,7 @@ export default function EventManager({ seasonId, selectedEventId, onSelectEvent 
                                         <div className="flex items-center gap-2 mt-0.5">
                                             {event.date && (
                                                 <span className="text-xs text-gray-400">
-                                                    {new Date(event.date).toLocaleDateString("fr-CH", {
+                                                    {formatCalendarDate(event.date, {
                                                         day: "numeric",
                                                         month: "short"
                                                     })}

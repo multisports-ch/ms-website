@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { newsImages } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { deleteImageKitFile } from "@/lib/imagekit-delete";
 
 export async function POST(req: NextRequest) {
@@ -18,6 +19,7 @@ export async function POST(req: NextRequest) {
         .values({ newsId, imageUrl, imageFileId, order: order ?? 0 })
         .returning();
 
+    revalidateTag("news", "default");
     return NextResponse.json(result[0]);
 }
 
@@ -29,8 +31,9 @@ export async function DELETE(req: NextRequest) {
 
     const { id, imageFileId } = await req.json();
 
-    await deleteImageKitFile(imageFileId);
     await db.delete(newsImages).where(eq(newsImages.id, id));
+    await deleteImageKitFile(imageFileId);
 
+    revalidateTag("news", "default");
     return NextResponse.json({ success: true });
 }

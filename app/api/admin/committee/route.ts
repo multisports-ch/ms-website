@@ -7,6 +7,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 
 export async function GET() {
+    const session = await auth();
+    if (!session || session.user.role !== "admin") {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const members = await db.select().from(committeeMembers).orderBy(committeeMembers.order);
 
     return NextResponse.json(members);
@@ -37,11 +42,7 @@ export async function PATCH(req: NextRequest) {
 
     const { id, name, role, description, photoUrl, photoFileId, order } = await req.json();
 
-    // If a new photo is being set, delete the old one first
     const existing = await db.select().from(committeeMembers).where(eq(committeeMembers.id, id)).limit(1);
-    if (photoFileId && photoFileId !== existing[0]?.photoFileId) {
-        await deleteImageKitFile(existing[0]?.photoFileId);
-    }
 
     await db
         .update(committeeMembers)
@@ -54,6 +55,11 @@ export async function PATCH(req: NextRequest) {
             ...(order !== undefined && { order })
         })
         .where(eq(committeeMembers.id, id));
+
+    // Delete the replaced photo only once the member points to the new one
+    if (photoFileId && photoFileId !== existing[0]?.photoFileId) {
+        await deleteImageKitFile(existing[0]?.photoFileId);
+    }
 
     revalidateTag("committee-members", "default");
     return NextResponse.json({ success: true });

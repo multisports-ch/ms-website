@@ -17,8 +17,9 @@ export default function ContactPage() {
         setForm((prev) => ({ ...prev, [field]: value }));
     }
 
-    async function handleSubmit(e: React.FormEvent) {
+    async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
+        const website = new FormData(e.currentTarget).get("website");
         setStatus("sending");
 
         const res = await fetch("/api/contact", {
@@ -27,7 +28,8 @@ export default function ContactPage() {
             body: JSON.stringify({
                 name: `${form.firstName} ${form.lastName}`.trim(),
                 email: form.email,
-                message: form.message
+                message: form.message,
+                website
             })
         });
 
@@ -64,7 +66,16 @@ export default function ContactPage() {
                     </button>
                 </div>
             ) : (
-                <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+                <form onSubmit={handleSubmit} className="relative flex flex-col gap-5">
+                    {/* Honeypot: hidden from people, bots tend to fill it */}
+                    <input
+                        type="text"
+                        name="website"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        aria-hidden="true"
+                        className="absolute -left-[9999px] h-px w-px opacity-0"
+                    />
                     {/* Name row */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="flex flex-col gap-1.5">

@@ -1,10 +1,11 @@
 import { auth } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/db";
-import { eventSignups, events, users, guests, seasons } from "@/db/schema";
+import { eventSignups, events, seasons } from "@/db/schema";
 import { eq, and, gte } from "drizzle-orm";
 import ChangePasswordForm from "@/components/shared/ChangePasswordForm";
 import RemoveGuestSignupButton from "@/components/admin/RemoveGuestSignupButton";
+import { formatCalendarDate, startOfTodayInSwitzerland } from "@/lib/dates";
 
 const cards = [
     { label: "Blocs de contenu", href: "/admin/content", description: "Éditer les textes et images" },
@@ -17,7 +18,7 @@ const cards = [
 ];
 
 async function getUpcomingSignups() {
-    const now = new Date();
+    const today = startOfTodayInSwitzerland();
 
     // Get current season
     const currentSeason = await db.select().from(seasons).where(eq(seasons.isCurrent, true)).limit(1);
@@ -28,7 +29,7 @@ async function getUpcomingSignups() {
     const upcomingEvents = await db
         .select()
         .from(events)
-        .where(and(eq(events.seasonId, currentSeason[0].id), gte(events.date, now)))
+        .where(and(eq(events.seasonId, currentSeason[0].id), gte(events.date, today)))
         .orderBy(events.date);
 
     const upcomingSport = upcomingEvents.find((e) => e.type === "sport") ?? null;
@@ -113,7 +114,7 @@ export default async function AdminDashboardPage() {
                                         <p className="font-bold text-white">{item!.event.name}</p>
                                         {item!.event.date && (
                                             <p className="text-xs text-white/70 mt-0.5">
-                                                {new Date(item!.event.date).toLocaleDateString("fr-CH", {
+                                                {formatCalendarDate(item!.event.date, {
                                                     weekday: "short",
                                                     day: "numeric",
                                                     month: "short"

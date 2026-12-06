@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatCalendarDate } from "@/lib/dates";
 
 interface Event {
     id: string;
@@ -16,21 +17,30 @@ interface Event {
 interface Props {
     event: Event;
     isSignedUp: boolean;
-        canSignup: boolean;
+    canSignup: boolean;
 }
 
-    export default function MemberEventSignup({ event, isSignedUp: initialSignedUp, canSignup }: Props) {
+export default function MemberEventSignup({ event, isSignedUp: initialSignedUp, canSignup }: Props) {
     const [isSignedUp, setIsSignedUp] = useState(initialSignedUp);
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
 
     async function handleToggle() {
         setLoading(true);
+        setError("");
 
         const method = isSignedUp ? "DELETE" : "POST";
-        await fetch(`/api/events/${event.id}/signup`, { method });
+        const res = await fetch(`/api/events/${event.id}/signup`, { method });
+        const data = await res.json().catch(() => ({}));
 
-        setIsSignedUp(!isSignedUp);
         setLoading(false);
+        if (res.ok) {
+            setIsSignedUp(!isSignedUp);
+        } else if (res.status === 409) {
+            setIsSignedUp(true); // already signed up (e.g. from another tab)
+        } else {
+            setError(data.error ?? "Une erreur est survenue. Veuillez réessayer.");
+        }
     }
 
     return (
@@ -53,7 +63,7 @@ interface Props {
                 </div>
                 {event.date && (
                     <p className="text-xs text-muted-foreground">
-                        {new Date(event.date).toLocaleDateString("fr-CH", {
+                        {formatCalendarDate(event.date, {
                             weekday: "short",
                             day: "numeric",
                             month: "short"
@@ -65,6 +75,7 @@ interface Props {
                 {event.memberPrice !== null && (
                     <p className="text-xs text-muted-foreground">CHF {(event.memberPrice / 100).toFixed(2)}</p>
                 )}
+                {error && <p className="text-xs text-red-600">{error}</p>}
             </div>
 
             <button

@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { eventSignups, events, seasons } from "@/db/schema";
 import { asc, eq } from "drizzle-orm";
 import RemoveGuestSignupButton from "@/components/admin/RemoveGuestSignupButton";
+import { formatCalendarDate } from "@/lib/dates";
 
 async function getEventSignupOverview() {
     const eventRows = await db
@@ -57,7 +58,7 @@ export default async function AdminSignupsPage() {
                                     <h2 className="mt-1 font-bold text-gray-800">{event.name ?? "Événement sans nom"}</h2>
                                     <p className="mt-1 text-xs text-gray-500">
                                         {event.date
-                                            ? new Date(event.date).toLocaleDateString("fr-CH", {
+                                            ? formatCalendarDate(event.date, {
                                                   weekday: "short",
                                                   day: "numeric",
                                                   month: "short",

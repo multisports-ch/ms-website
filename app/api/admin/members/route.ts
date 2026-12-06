@@ -1,9 +1,11 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eventResults, events, users } from "@/db/schema";
+import { eq, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { recomputeSeasonLeaderboard } from "@/lib/leaderboard";
 
 export async function GET() {
     const session = await auth();
@@ -31,10 +33,16 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { name, email, password, role } = await req.json();
+    const { name, email: rawEmail, password, role: rawRole } = await req.json();
+    const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+    const role = rawRole ?? "member";
 
-    if (!email || !password) {
+    if (!email || typeof password !== "string" || !password) {
         return NextResponse.json({ error: "Email et mot de passe requis." }, { status: 400 });
+    }
+
+    if (role !== "member" && role !== "admin") {
+        return NextResponse.json({ error: "Rôle invalide." }, { status: 400 });
     }
 
     if (password.length < 8) {
@@ -42,7 +50,11 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if email already exists
-    const existing = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    const existing = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(sql`lower(${users.email})`, email))
+        .limit(1);
 
     if (existing[0]) {
         return NextResponse.json({ error: "Un compte avec cet email existe déjà." }, { status: 409 });
@@ -53,10 +65,10 @@ export async function POST(req: NextRequest) {
     const result = await db
         .insert(users)
         .values({
-            name: name || null,
+            name: typeof name === "string" && name.trim() ? name.trim() : null,
             email,
             password: hashed,
-            role: role ?? "member"
+            role
         })
         .returning({
             id: users.id,
@@ -82,7 +94,20 @@ export async function DELETE(req: NextRequest) {
         return NextResponse.json({ error: "Vous ne pouvez pas supprimer votre propre compte." }, { status: 400 });
     }
 
+    // Seasons where this member scored: their results disappear with the account (cascade)
+    const affectedSeasons = await db
+        .selectDistinct({ seasonId: events.seasonId })
+        .from(eventResults)
+        .innerJoin(events, eq(eventResults.eventId, events.id))
+        .where(eq(eventResults.userId, id));
+
     await db.delete(users).where(eq(users.id, id));
+
+    for (const { seasonId } of affectedSeasons) {
+        if (seasonId) await recomputeSeasonLeaderboard(seasonId);
+    }
+
+    revalidateTag("leaderboard", "default");
     return NextResponse.json({ success: true });
 }
 
@@ -104,5 +129,6 @@ export async function PATCH(req: NextRequest) {
     }
 
     await db.update(users).set({ name: trimmedName }).where(eq(users.id, id));
+    revalidateTag("leaderboard", "default");
     return NextResponse.json({ success: true });
 }

@@ -23,7 +23,6 @@ function linkifyText(text: string): ReactNode[] {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="underline underline-offset-2 hover:opacity-75"
-                    onClick={(event) => event.stopPropagation()}
                 >
                     {url}
                 </a>

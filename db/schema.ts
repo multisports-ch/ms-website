@@ -1,5 +1,5 @@
-import { pgTable, text, timestamp, integer, boolean, uniqueIndex } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { pgTable, text, timestamp, integer, boolean, uniqueIndex, check } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
 
 // ============================================================
 // AUTH TABLES — required by Auth.js Drizzle adapter
@@ -29,8 +29,8 @@ export const contentBlocks = pgTable("content_blocks", {
     imageUrl: text("image_url"),
     imageFileId: text("image_file_id"),
     imageAlt: text("image_alt"),
-    fileUrl: text("file_url"), // add this
-    fileFileId: text("file_file_id"), // add this
+    fileUrl: text("file_url"),
+    fileFileId: text("file_file_id"),
     updatedAt: timestamp("updated_at").defaultNow().notNull()
 });
 
@@ -101,35 +101,48 @@ export const guests = pgTable("guests", {
 // EVENT SIGNUPS
 // ============================================================
 
-export const eventSignups = pgTable("event_signups", {
-    id: text("id")
-        .primaryKey()
-        .$defaultFn(() => crypto.randomUUID()),
-    eventId: text("event_id")
-        .notNull()
-        .references(() => events.id, { onDelete: "cascade" }),
-    userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
-    guestId: text("guest_id").references(() => guests.id, { onDelete: "cascade" }),
-    signedUpAt: timestamp("signed_up_at").defaultNow().notNull()
-});
+export const eventSignups = pgTable(
+    "event_signups",
+    {
+        id: text("id")
+            .primaryKey()
+            .$defaultFn(() => crypto.randomUUID()),
+        eventId: text("event_id")
+            .notNull()
+            .references(() => events.id, { onDelete: "cascade" }),
+        userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+        guestId: text("guest_id").references(() => guests.id, { onDelete: "cascade" }),
+        signedUpAt: timestamp("signed_up_at").defaultNow().notNull()
+    },
+    (table) => [
+        // A member or guest can only sign up once per event (NULLs don't conflict)
+        uniqueIndex("event_signups_event_user_unique").on(table.eventId, table.userId),
+        uniqueIndex("event_signups_event_guest_unique").on(table.eventId, table.guestId),
+        check("event_signups_member_or_guest", sql`num_nonnulls(${table.userId}, ${table.guestId}) = 1`)
+    ]
+);
 
 // ============================================================
 // EVENT RESULTS
 // ============================================================
 
-export const eventResults = pgTable("event_results", {
-    id: text("id")
-        .primaryKey()
-        .$defaultFn(() => crypto.randomUUID()),
-    eventId: text("event_id")
-        .notNull()
-        .references(() => events.id, { onDelete: "cascade" }),
-    userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
-    guestId: text("guest_id").references(() => guests.id, { onDelete: "cascade" }),
-    result: text("result"),
-    rank: integer("rank").notNull(),
-    points: integer("points").notNull().default(0)
-});
+export const eventResults = pgTable(
+    "event_results",
+    {
+        id: text("id")
+            .primaryKey()
+            .$defaultFn(() => crypto.randomUUID()),
+        eventId: text("event_id")
+            .notNull()
+            .references(() => events.id, { onDelete: "cascade" }),
+        userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+        guestId: text("guest_id").references(() => guests.id, { onDelete: "cascade" }),
+        result: text("result"),
+        rank: integer("rank").notNull(),
+        points: integer("points").notNull().default(0)
+    },
+    (table) => [check("event_results_member_or_guest", sql`num_nonnulls(${table.userId}, ${table.guestId}) = 1`)]
+);
 
 // ============================================================
 // SEASON LEADERBOARD — precomputed totals per member per season
@@ -152,9 +165,7 @@ export const seasonLeaderboard = pgTable(
         rank: integer("rank").notNull(),
         updatedAt: timestamp("updated_at").defaultNow().notNull()
     },
-    (table) => ({
-        seasonUserUnique: uniqueIndex("season_leaderboard_season_user_unique").on(table.seasonId, table.userId)
-    })
+    (table) => [uniqueIndex("season_leaderboard_season_user_unique").on(table.seasonId, table.userId)]
 );
 
 // ============================================================

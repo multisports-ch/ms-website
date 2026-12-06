@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import GuestSignupModal from "@/components/public/GuestSignupModal";
+import { formatCalendarDate, isTodayOrLater } from "@/lib/dates";
 
 interface Event {
     id: string;
@@ -39,7 +40,7 @@ function EventCard({ event }: { event: Event }) {
                     >
                         {event.type === "sport" ? "⚽ Sport" : "🎯 Défi"}
                     </span>
-                    {event.date && new Date(event.date) > new Date() && (
+                    {event.date && isTodayOrLater(event.date) && (
                         <span
                             className="text-xs font-bold px-2.5 py-1 rounded-full"
                             style={{ backgroundColor: "var(--accent)", color: "var(--accent-foreground)" }}
@@ -58,7 +59,7 @@ function EventCard({ event }: { event: Event }) {
                         <div className="flex items-center gap-2 text-muted-foreground">
                             <span>📅</span>
                             <span>
-                                {new Date(event.date).toLocaleDateString("fr-CH", {
+                                {formatCalendarDate(event.date, {
                                     weekday: "long",
                                     day: "numeric",
                                     month: "long",

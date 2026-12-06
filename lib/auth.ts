@@ -1,13 +1,11 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
-    adapter: DrizzleAdapter(db),
     session: { strategy: "jwt" },
     pages: {
         signIn: "/login"
@@ -20,12 +18,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                 password: { label: "Password", type: "password" }
             },
             async authorize(credentials) {
-                if (!credentials?.email || !credentials?.password) return null;
+                if (typeof credentials?.email !== "string" || typeof credentials?.password !== "string") return null;
 
+                const email = credentials.email.trim().toLowerCase();
                 const user = await db
                     .select()
                     .from(users)
-                    .where(eq(users.email, credentials.email as string))
+                    .where(eq(sql`lower(${users.email})`, email))
                     .limit(1);
 
                 if (!user[0] || !user[0].password) return null;
@@ -48,8 +47,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             // On sign in, user object is available — attach role to token
             if (user) {
                 token.id = user.id;
-                token.role = (user as any).role;
+                token.role = (user as { role?: "member" | "admin" }).role;
+                return token;
             }
+
+            // On every later request, re-read the user so that role changes and
+            // account deletions take effect immediately (returning null ends the session).
+            if (typeof token.id !== "string") return null;
+            const current = await db
+                .select({ role: users.role, name: users.name })
+                .from(users)
+                .where(eq(users.id, token.id))
+                .limit(1);
+            if (!current[0]) return null;
+
+            token.role = current[0].role;
+            token.name = current[0].name;
             return token;
         },
         async session({ session, token }) {

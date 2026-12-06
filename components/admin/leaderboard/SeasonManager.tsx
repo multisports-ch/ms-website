@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatCalendarDate } from "@/lib/dates";
 
 interface Season {
     id: string;
@@ -46,21 +47,17 @@ export default function SeasonManager({ seasons, selectedSeasonId, onSelect, onR
         if (!form.name) return;
         setSaving(true);
 
-        if (editing) {
-            await fetch("/api/admin/leaderboard/seasons", {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ id: editing.id, ...form })
-            });
-        } else {
-            await fetch("/api/admin/leaderboard/seasons", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(form)
-            });
-        }
+        const res = await fetch("/api/admin/leaderboard/seasons", {
+            method: editing ? "PATCH" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(editing ? { id: editing.id, ...form } : form)
+        });
 
         setSaving(false);
+        if (!res.ok) {
+            alert("L'enregistrement a échoué. Veuillez réessayer.");
+            return;
+        }
         setAdding(false);
         setEditing(null);
         setForm(emptyForm);
@@ -188,12 +185,12 @@ export default function SeasonManager({ seasons, selectedSeasonId, onSelect, onR
                             )}
                             {season.startDate && (
                                 <p className="text-xs text-gray-400 mt-0.5">
-                                    {new Date(season.startDate).toLocaleDateString("fr-CH", {
+                                    {formatCalendarDate(season.startDate, {
                                         month: "short",
                                         year: "numeric"
                                     })}
                                     {season.endDate &&
-                                        ` → ${new Date(season.endDate).toLocaleDateString("fr-CH", { month: "short", year: "numeric" })}`}
+                                        ` → ${formatCalendarDate(season.endDate, { month: "short", year: "numeric" })}`}
                                 </p>
                             )}
                         </div>

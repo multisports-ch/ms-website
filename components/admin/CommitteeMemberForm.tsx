@@ -32,7 +32,6 @@ export default function CommitteeMemberForm({ initial, onSave, onCancel }: Props
         if (!name || !role) return;
         setSaving(true);
 
-        const method = initial?.id ? "PATCH" : "POST";
         const body = initial?.id
             ? { id: initial.id, name, role, description, photoUrl, photoFileId, order }
             : { name, role, description, photoUrl, photoFileId, order };
@@ -43,9 +42,12 @@ export default function CommitteeMemberForm({ initial, onSave, onCancel }: Props
             body: JSON.stringify(body)
         });
 
-        const saved = await res.json();
         setSaving(false);
-        onSave(saved);
+        if (!res.ok) {
+            alert("L'enregistrement a échoué. Veuillez réessayer.");
+            return;
+        }
+        onSave(await res.json());
     }
 
     return (

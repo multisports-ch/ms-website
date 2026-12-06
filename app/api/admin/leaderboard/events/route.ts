@@ -3,8 +3,20 @@ import { db } from "@/db";
 import { events } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { recomputeSeasonLeaderboard } from "@/lib/leaderboard";
+
+function revalidateEventCaches() {
+    revalidateTag("events", "default");
+    revalidateTag("leaderboard", "default");
+}
 
 export async function GET(req: NextRequest) {
+    const session = await auth();
+    if (!session || session.user.role !== "admin") {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const seasonId = req.nextUrl.searchParams.get("seasonId");
 
     const all = await db
@@ -39,6 +51,7 @@ export async function POST(req: NextRequest) {
         })
         .returning();
 
+    revalidateEventCaches();
     return NextResponse.json(result[0]);
 }
 
@@ -64,6 +77,13 @@ export async function PATCH(req: NextRequest) {
         })
         .where(eq(events.id, id));
 
+    // The type (sport/défi) affects how points count, so keep the leaderboard in sync
+    const updated = await db.select({ seasonId: events.seasonId }).from(events).where(eq(events.id, id)).limit(1);
+    if (updated[0]?.seasonId) {
+        await recomputeSeasonLeaderboard(updated[0].seasonId);
+    }
+
+    revalidateEventCaches();
     return NextResponse.json({ success: true });
 }
 
@@ -74,6 +94,14 @@ export async function DELETE(req: NextRequest) {
     }
 
     const { id } = await req.json();
+    const existing = await db.select({ seasonId: events.seasonId }).from(events).where(eq(events.id, id)).limit(1);
     await db.delete(events).where(eq(events.id, id));
+
+    // Results are deleted with the event (cascade), so the season totals change
+    if (existing[0]?.seasonId) {
+        await recomputeSeasonLeaderboard(existing[0].seasonId);
+    }
+
+    revalidateEventCaches();
     return NextResponse.json({ success: true });
 }

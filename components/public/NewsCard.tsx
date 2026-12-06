@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import LinkedText from "@/components/shared/LinkedText";
+import { formatCalendarDate } from "@/lib/dates";
 
 interface NewsImage {
     id: string;
@@ -34,7 +35,11 @@ export default function NewsCard({ item }: Props) {
         <>
             <div
                 className="bg-card border border-border rounded-2xl overflow-hidden cursor-pointer group hover:shadow-lg transition-shadow flex flex-col h-full"
-                onClick={() => setExpanded(true)}
+                onClick={(event) => {
+                    // Let links inside the text open normally instead of expanding the card
+                    if ((event.target as HTMLElement).closest("a")) return;
+                    setExpanded(true);
+                }}
             >
                 {hasImages ? (
                     <div className="relative h-56 w-full overflow-hidden">
@@ -58,7 +63,7 @@ export default function NewsCard({ item }: Props) {
 
                 <div className="p-6 flex flex-col flex-1 gap-3">
                     <p className="text-xs text-muted-foreground">
-                        {new Date(item.newsDate).toLocaleDateString("fr-CH", {
+                        {formatCalendarDate(item.newsDate, {
                             day: "numeric",
                             month: "long",
                             year: "numeric"
@@ -150,7 +155,7 @@ export default function NewsCard({ item }: Props) {
                             <div className="flex items-start justify-between mb-5 gap-4">
                                 <div>
                                     <p className="text-xs text-muted-foreground mb-2">
-                                        {new Date(item.newsDate).toLocaleDateString("fr-CH", {
+                                        {formatCalendarDate(item.newsDate, {
                                             day: "numeric",
                                             month: "long",
                                             year: "numeric"

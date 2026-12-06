@@ -12,7 +12,8 @@ import {
     users,
     guests
 } from "@/db/schema";
-import { eq, gte, and, desc, asc } from "drizzle-orm";
+import { eq, gte, and, desc } from "drizzle-orm";
+import { startOfTodayInSwitzerland } from "@/lib/dates";
 
 export const getContentBlock = unstable_cache(
     async (id: string) => {
@@ -51,8 +52,7 @@ export const getSeasonLeaderboard = unstable_cache(
                 rank: seasonLeaderboard.rank,
                 totalPoints: seasonLeaderboard.totalPoints,
                 userId: seasonLeaderboard.userId,
-                userName: users.name,
-                userEmail: users.email
+                userName: users.name
             })
             .from(seasonLeaderboard)
             .innerJoin(users, eq(seasonLeaderboard.userId, users.id))
@@ -113,11 +113,11 @@ export const getMemberEventPoints = unstable_cache(
 
 export const getUpcomingEvents = unstable_cache(
     async (seasonId: string) => {
-        const now = new Date();
+        const today = startOfTodayInSwitzerland();
         return db
             .select()
             .from(events)
-            .where(and(eq(events.seasonId, seasonId), gte(events.date, now)))
+            .where(and(eq(events.seasonId, seasonId), gte(events.date, today)))
             .orderBy(events.date);
     },
     ["upcoming-events"],
@@ -126,11 +126,11 @@ export const getUpcomingEvents = unstable_cache(
 
 export const getOpenUpcomingEvents = unstable_cache(
     async (seasonId: string) => {
-        const now = new Date();
+        const today = startOfTodayInSwitzerland();
         return db
             .select()
             .from(events)
-            .where(and(eq(events.seasonId, seasonId), eq(events.signupOpen, true), gte(events.date, now)))
+            .where(and(eq(events.seasonId, seasonId), eq(events.signupOpen, true), gte(events.date, today)))
             .orderBy(events.date);
     },
     ["open-upcoming-events"],

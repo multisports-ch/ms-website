@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { eventSignups, events } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { isTodayOrLater } from "@/lib/dates";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ eventId: string }> }) {
     const { eventId } = await params;
@@ -38,11 +39,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ eve
     const event = await db.select().from(events).where(eq(events.id, eventId)).limit(1);
 
     if (!event[0]) {
-        return NextResponse.json({ error: "Event not found" }, { status: 404 });
+        return NextResponse.json({ error: "Événement introuvable." }, { status: 404 });
     }
 
     if (!event[0].signupOpen) {
-        return NextResponse.json({ error: "Signups are closed" }, { status: 403 });
+        return NextResponse.json({ error: "Les inscriptions sont fermées." }, { status: 403 });
+    }
+
+    if (!isTodayOrLater(event[0].date)) {
+        return NextResponse.json({ error: "Cet événement est terminé." }, { status: 403 });
     }
 
     // Prevent duplicate signup
@@ -53,13 +58,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ eve
         .limit(1);
 
     if (existing[0]) {
-        return NextResponse.json({ error: "Already signed up" }, { status: 409 });
+        return NextResponse.json({ error: "Vous êtes déjà inscrit(e)." }, { status: 409 });
     }
 
-    await db.insert(eventSignups).values({
-        eventId: eventId,
-        userId: session.user.id
-    });
+    // onConflictDoNothing: a double click can't create a second signup (unique index)
+    await db
+        .insert(eventSignups)
+        .values({ eventId, userId: session.user.id })
+        .onConflictDoNothing();
 
     return NextResponse.json({ success: true });
 }

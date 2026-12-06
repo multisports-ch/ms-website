@@ -12,7 +12,6 @@ interface Props {
 
 export default function FileUploader({
     currentUrl,
-    currentFileId,
     onUpload,
     folder = "/documents",
     accept = ".pdf,.doc,.docx"
@@ -23,21 +22,16 @@ export default function FileUploader({
         currentUrl ? (currentUrl.split("/").pop() ?? null) : null
     );
     const [localUrl, setLocalUrl] = useState<string | null>(currentUrl ?? null);
+    const [error, setError] = useState("");
 
     async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
         if (!file) return;
         setUploading(true);
+        setError("");
 
-        // Delete old file from ImageKit if exists
-        if (currentFileId) {
-            await fetch("/api/imagekit/upload", {
-                method: "DELETE",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ fileId: currentFileId })
-            });
-        }
-
+        // The previous file is deleted by the API only once the new one is saved,
+        // so cancelling or a failed upload never leaves a broken link on the site.
         const reader = new FileReader();
         reader.onload = async () => {
             const base64 = (reader.result as string).split(",")[1];
@@ -52,11 +46,19 @@ export default function FileUploader({
                 })
             });
 
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
+            setUploading(false);
+            if (!res.ok || !data.url) {
+                setError("Le téléversement a échoué. Le fichier est peut-être trop volumineux.");
+                return;
+            }
             setLocalFileName(file.name);
             setLocalUrl(data.url);
             onUpload(data.url, data.fileId);
+        };
+        reader.onerror = () => {
             setUploading(false);
+            setError("Impossible de lire ce fichier.");
         };
         reader.readAsDataURL(file);
     }
@@ -83,8 +85,9 @@ export default function FileUploader({
                 disabled={uploading}
                 className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-sm rounded-lg disabled:opacity-50 transition-colors text-left"
             >
-                {uploading ? "Uploading..." : localUrl ? "Remplacer le fichier" : "Upload un fichier"}
+                {uploading ? "Téléversement..." : localUrl ? "Remplacer le fichier" : "Téléverser un fichier"}
             </button>
+            {error && <p className="text-xs text-red-600">{error}</p>}
             <input ref={inputRef} type="file" accept={accept} className="hidden" onChange={handleFile} />
         </div>
     );

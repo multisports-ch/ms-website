@@ -5,6 +5,7 @@ export default defineConfig({
     out: "./drizzle",
     dialect: "postgresql",
     dbCredentials: {
-        url: process.env.DATABASE_URL_UNPOOLED!
+        // Not needed by `drizzle-kit generate`; migrate/push get it from scripts/db-env.mjs
+        url: process.env.DATABASE_URL_UNPOOLED ?? ""
     }
 });

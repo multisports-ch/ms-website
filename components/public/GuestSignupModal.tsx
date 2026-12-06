@@ -18,15 +18,16 @@ export default function GuestSignupModal({ eventId, eventName, onClose }: Props)
     const [errorMsg, setErrorMsg] = useState("");
     const [emailSent, setEmailSent] = useState(false);
 
-    async function handleSubmit(e: React.FormEvent) {
+    async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
+        const website = new FormData(e.currentTarget).get("website");
         setStatus("sending");
         setErrorMsg("");
 
         const res = await fetch(`/api/events/${eventId}/guest-signup`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, email, phone })
+            body: JSON.stringify({ name, email, phone, website })
         });
 
         const data = await res.json();
@@ -88,7 +89,16 @@ export default function GuestSignupModal({ eventId, eventName, onClose }: Props)
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                        <form onSubmit={handleSubmit} className="relative flex flex-col gap-4">
+                            {/* Honeypot: hidden from people, bots tend to fill it */}
+                            <input
+                                type="text"
+                                name="website"
+                                tabIndex={-1}
+                                autoComplete="off"
+                                aria-hidden="true"
+                                className="absolute -left-[9999px] h-px w-px opacity-0"
+                            />
                             <div className="flex flex-col gap-1.5">
                                 <label className="text-sm font-semibold text-foreground">
                                     Prénom <span style={{ color: "var(--accent)" }}>*</span>

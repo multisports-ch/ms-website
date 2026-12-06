@@ -16,17 +16,23 @@ interface ResultRow {
     newGuestName?: string;
 }
 
+interface ApiResult {
+    id: string;
+    rank: number;
+    points: number;
+    result: string | null;
+    userId: string | null;
+    guestId: string | null;
+    user?: { name: string | null } | null;
+    guest?: { name: string | null } | null;
+    userName?: string | null;
+    guestName?: string | null;
+}
+
 interface Member {
     id: string;
     name: string | null;
     email: string | null;
-}
-
-interface Event {
-    id: string;
-    name: string | null;
-    type: "sport" | "defi";
-    date: string | null;
 }
 
 interface Props {
@@ -34,23 +40,16 @@ interface Props {
 }
 
 export default function ResultsManager({ eventId }: Props) {
-    const [event, setEvent] = useState<Event | null>(null);
     const [rows, setRows] = useState<ResultRow[]>([]);
     const [members, setMembers] = useState<Member[]>([]);
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
 
-    async function loadEvent() {
-        const res = await fetch(`/api/admin/leaderboard/events?seasonId=all`);
-        // Fetch single event info from existing results endpoint context
-        // We'll derive from what we have
-    }
-
     async function loadResults() {
         const res = await fetch(`/api/admin/leaderboard/results?eventId=${eventId}`);
         const data = await res.json();
         setRows(
-            data.map((r: any) => ({
+            data.map((r: ApiResult) => ({
                 id: r.id,
                 rank: r.rank,
                 points: r.points,
@@ -112,7 +111,7 @@ export default function ResultsManager({ eventId }: Props) {
         ]);
     }
 
-    function updateRow(index: number, field: keyof ResultRow, value: any) {
+    function updateRow<K extends keyof ResultRow>(index: number, field: K, value: ResultRow[K]) {
         setRows(rows.map((r, i) => (i === index ? { ...r, [field]: value } : r)));
     }
 
@@ -142,13 +141,17 @@ export default function ResultsManager({ eventId }: Props) {
                 guestName: r.isGuest ? r.newGuestName || r.guestName : null
             }));
 
-        await fetch("/api/admin/leaderboard/results", {
+        const res = await fetch("/api/admin/leaderboard/results", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ eventId, results: payload })
         });
 
         setSaving(false);
+        if (!res.ok) {
+            alert("L'enregistrement a échoué. Veuillez réessayer.");
+            return;
+        }
         setSaved(true);
         setTimeout(() => setSaved(false), 2000);
         loadResults();

@@ -15,8 +15,8 @@ export async function PATCH(req: NextRequest) {
     const { id, text, imageUrl, imageFileId, imageAlt, fileUrl, fileFileId } = await req.json();
 
     const existing = await db.select().from(contentBlocks).where(eq(contentBlocks.id, id)).limit(1);
-    if (imageFileId && imageFileId !== existing[0]?.imageFileId) {
-        await deleteImageKitFile(existing[0]?.imageFileId);
+    if (!existing[0]) {
+        return NextResponse.json({ error: "Bloc introuvable." }, { status: 404 });
     }
 
     await db
@@ -32,6 +32,14 @@ export async function PATCH(req: NextRequest) {
         })
         .where(eq(contentBlocks.id, id));
 
+    // Delete replaced or removed ImageKit files only after the block points elsewhere
+    if (imageFileId !== undefined && existing[0].imageFileId && imageFileId !== existing[0].imageFileId) {
+        await deleteImageKitFile(existing[0].imageFileId);
+    }
+    if (fileFileId !== undefined && existing[0].fileFileId && fileFileId !== existing[0].fileFileId) {
+        await deleteImageKitFile(existing[0].fileFileId);
+    }
+
     revalidateTag("content-blocks", "default");
     return NextResponse.json({ success: true });
 }
@@ -45,8 +53,9 @@ export async function DELETE(req: NextRequest) {
     const { id } = await req.json();
     const existing = await db.select().from(contentBlocks).where(eq(contentBlocks.id, id)).limit(1);
 
-    await deleteImageKitFile(existing[0]?.imageFileId);
     await db.delete(contentBlocks).where(eq(contentBlocks.id, id));
+    await deleteImageKitFile(existing[0]?.imageFileId);
+    await deleteImageKitFile(existing[0]?.fileFileId);
 
     revalidateTag("content-blocks", "default");
     return NextResponse.json({ success: true });

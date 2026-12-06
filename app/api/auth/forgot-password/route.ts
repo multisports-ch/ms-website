@@ -1,19 +1,35 @@
 import { db } from "@/db";
 import { users, passwordResetTokens } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { getClientIp, isRateLimited, tooManyRequestsMessage } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/mailer";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 
 export async function POST(req: NextRequest) {
-    const { email } = await req.json();
+    const { email: rawEmail, website } = await req.json();
+    const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+
+    // Honeypot: bots fill the hidden "website" field. Pretend it worked.
+    if (website) {
+        return NextResponse.json({ success: true });
+    }
 
     if (!email) {
         return NextResponse.json({ error: "Email requis." }, { status: 400 });
     }
 
+    const ip = getClientIp(req);
+    if (isRateLimited(`forgot-password:ip:${ip}`, 5, 15 * 60 * 1000) || isRateLimited(`forgot-password:email:${email}`, 3, 60 * 60 * 1000)) {
+        return NextResponse.json({ error: tooManyRequestsMessage }, { status: 429 });
+    }
+
     // Always return success to prevent email enumeration
-    const user = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    const user = await db
+        .select()
+        .from(users)
+        .where(eq(sql`lower(${users.email})`, email))
+        .limit(1);
 
     if (user[0]) {
         // Delete any existing tokens for this user
@@ -31,10 +47,11 @@ export async function POST(req: NextRequest) {
 
         const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL}/reset-password?token=${token}`;
 
-        await sendEmail({
-            to: email,
-            subject: "Réinitialisation de votre mot de passe Multisports",
-            html: `
+        try {
+            await sendEmail({
+                to: user[0].email,
+                subject: "Réinitialisation de votre mot de passe Multisports",
+                html: `
         <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
           <h2 style="font-size: 24px; font-weight: 900; color: #111; margin-bottom: 8px;">
             Réinitialisation du mot de passe
@@ -57,7 +74,11 @@ export async function POST(req: NextRequest) {
           <p style="color: #bbb; font-size: 11px;">Multisports — ${process.env.NEXT_PUBLIC_APP_URL}</p>
         </div>
       `
-        });
+            });
+        } catch (error) {
+            // Same response either way, so failures don't reveal which emails have accounts
+            console.error("Password reset email failed", error);
+        }
     }
 
     return NextResponse.json({ success: true });

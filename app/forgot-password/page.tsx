@@ -10,14 +10,15 @@ export default function ForgotPasswordPage() {
     const [email, setEmail] = useState("");
     const [status, setStatus] = useState<Status>("idle");
 
-    async function handleSubmit(e: React.FormEvent) {
+    async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
+        const website = new FormData(e.currentTarget).get("website");
         setStatus("sending");
 
         const res = await fetch("/api/auth/forgot-password", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email })
+            body: JSON.stringify({ email, website })
         });
 
         setStatus(res.ok ? "sent" : "error");
@@ -66,7 +67,16 @@ export default function ForgotPasswordPage() {
                             </Link>
                         </div>
                     ) : (
-                        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                        <form onSubmit={handleSubmit} className="relative flex flex-col gap-4">
+                            {/* Honeypot: hidden from people, bots tend to fill it */}
+                            <input
+                                type="text"
+                                name="website"
+                                tabIndex={-1}
+                                autoComplete="off"
+                                aria-hidden="true"
+                                className="absolute -left-[9999px] h-px w-px opacity-0"
+                            />
                             <div className="flex flex-col gap-1.5">
                                 <label className="text-sm font-semibold text-foreground">Adresse email</label>
                                 <input
