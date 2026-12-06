@@ -1,5 +1,7 @@
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft, LayoutDashboard } from "lucide-react";
 import { db } from "@/db";
 import { eventSignups } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -12,6 +14,7 @@ import { isTodayOrLater } from "@/lib/dates";
 export default async function MemberDashboardPage() {
     const session = await auth();
     if (!session) redirect("/login");
+    const isAdmin = session.user.role === "admin";
     const currentSeason = await getCurrentSeason();
     const seasonEvents = currentSeason ? await getSeasonEventsAll(currentSeason.id) : [];
 
@@ -29,12 +32,30 @@ export default async function MemberDashboardPage() {
         <div className="min-h-screen bg-background">
             {/* Top bar */}
             <header className="border-b border-border bg-card">
-                <div className="px-6 md:px-12 h-16 flex items-center justify-between">
+                <div className="px-6 md:px-12 min-h-16 py-3 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                         <div className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--accent)" }} />
                         <span className="font-bold text-foreground">Espace membre</span>
                     </div>
-                    <SignOutButton />
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                            Retour au site
+                        </Link>
+                        {isAdmin && (
+                            <Link
+                                href="/admin/dashboard"
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-gray-800 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-gray-700"
+                            >
+                                <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                                Tableau de bord admin
+                            </Link>
+                        )}
+                        <SignOutButton />
+                    </div>
                 </div>
             </header>
 

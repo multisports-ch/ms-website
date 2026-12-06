@@ -79,6 +79,7 @@ Event, season and news dates are entered as `YYYY-MM-DD` and stored as **midnigh
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   ```
+- **Public pages stay static**: don't call `auth()` in the public layout or pages, because that would make every public page dynamic. The header reads the session in the browser (`SessionProvider` in `app/(public)/layout.tsx`, `components/public/AccountButton.tsx`). It shows "Connexion" for visitors and the user's name, linking to `/dashboard`, once signed in. `/dashboard` links back to the site and, for admins only, to `/admin/dashboard`.
 - **Caching**: public reads go through `lib/queries.ts` with tags `content-blocks`, `committee-members`, `seasons`, `events`, `leaderboard`, `news`, `signups`. After an admin write, call `revalidateTag(tag, "default")` for every affected tag.
 - **Privacy**: never send member emails or phone numbers to public pages or public APIs (watch what gets serialized into client component props).
 - **Emails**: always store and compare them **lowercased**. Use `sql\`lower(${users.email})\`` when looking them up, because older rows may be mixed-case.

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import AccountButton from "@/components/public/AccountButton";
 
 type NavLink = { href: string; label: string };
 
@@ -53,9 +54,7 @@ export default function MobileDrawer({
                 </nav>
 
                 <div className="mt-auto p-4 border-t">
-                    <Link href="/login" onClick={onClose} className="block w-full text-center bg-primary text-white px-4 py-2 rounded-3xl">
-                        Connexion
-                    </Link>
+                    <AccountButton onNavigate={onClose} className="w-full bg-primary text-white px-4 py-2 rounded-3xl" />
                 </div>
             </aside>
         </div>
